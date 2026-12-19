@@ -23,7 +23,7 @@ jobs:
 
       - name: 运行 Python 脚本并传入参数
         # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
-        run: python -u main.py "${{ github.event.inputs.video_id }}" "${{ secrets.server_base }}"
+        run: python -u main.py "${{ github.event.inputs.video_id }}" "${{ secrets.SERVER_BASE }}"
 
       - name: 上传 {id}.idx 附件
         uses: actions/upload-artifact@v4
@@ -35,7 +35,7 @@ jobs:
         run: |
           ARTIFACT_ID="${{ steps.upload.outputs.artifact-id }}"
           VIDEO_ID="${{ github.event.inputs.video_id }}"
-          SERVER_BASE="${{ secrets.server_base }}"
+          SERVER_BASE="${{ secrets.SERVER_BASE }}"
           URL="$SERVER_BASE/nas/record"
           curl -X POST $URL \
             -H "Content-Type: application/json" \
