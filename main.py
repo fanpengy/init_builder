@@ -117,7 +117,7 @@ def get_init_ts_map(init_bytes: bytes):
     return init_ts_map
 
 def generate_probe_data(video_path: str):
-    probe_data = json.loads(subprocess.check_output([
+    return json.loads(subprocess.check_output([
         "ffprobe", "-v", "quiet", "-print_format", "json",
         "-show_streams", "-show_packets", video_path
     ]))
@@ -277,7 +277,6 @@ def preprocess():
     with urllib.request.urlopen(req, timeout=30) as response:
         body = response.read().decode("utf-8")
         data = json.loads(body)
-        print(data)
         video_url = data.get("data")
     IDX_FILE = f"{video_id}.idx"
 
