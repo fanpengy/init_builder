@@ -3,7 +3,7 @@ import struct
 import subprocess
 import os
 import zlib
-import sys
+import time
 
 def get_init_timescales(init_path: str) -> dict:
     out = subprocess.check_output([
@@ -27,7 +27,7 @@ def pack_bits(bit_list: list) -> bytes:
 def preprocess():
     USE_COMPRESSION = True
     TARGET_DURATION = 30.0
-    INPUT_MP4 = "https://dl-a10b-1556.mypikpak.com/download/?fid=Z2oF4nO_9Fj2-4pEFcbesmknCr1LeP-srl8i-GHbBBtVErjtDepCemxDtHlbEEhmUwj6jy8_KXpsHiGIi56Dc2DoZzT-vUu_tJ2oJhKlEDU=&from=5&verno=3&prod=pikpak&expire=1797752067&g=2363C54798E45C2D68BFC21CA77B09A57A9AC3E9&ui=ayJekMrtsT7Nin_5&t=0&ms=4194304&th=4194304&f=2196940554&alt=0&us=0&hspu=&po=0&x_nd=0&userid=ayJekMrtsT7Nin_5&fileid=VP92krFhMJ-_rB5BkQZ01BGKo2&pr=XQPkPvr9WWiIuMvELmrVepJLCgQ4KCvdWwo23E6JhfEzYLtPHP8LuxaRY0ziQ0JHfDB-P7c3owzPRI09yUHgw2uca887nLWR-orOqtq_-ZGpUULIlTw4mUQcQ558y3ekAQEuQZQ_QAEtTxtGxdh_su7XfMsn-81SpNGg6doho5tEii4wy9hkZJ9C8h2auy9kanc-z0Pz9f__wM-zo5Mi4oeTWzIHaRpEeygjxco3dEtDme5HxXU0RvOVcR0P4Jqpfxlw9JO9VbVBbLAWvKU29h58o1zIUNvlfg3hFd4YimaSVTBeJzC8I33ZvB1laCMqm_TunuNlrgzqmjz1KV_j05cGtbJoaRFTF2eUd6_EK02MPOZgxE-Bj1fnM5slNYBClECkK7Am5WPUJhRFX09_Cbu6KcRlEOCLq5DXGjavzjRy8eviTuuCau5HH9BMyQSQ-AVhhtswxHMn1_cbf5NPbR6FHGSmgGh6i273VpR4WDukzdg4ZruOPAwyGww7WjxWVF29JzLlBKAetG1bI_v2vMwJsNU25qbXprtaMPwfrio=&sign=C6D70C8CF87C60877C2CA3B42B7EC4E2"
+    INPUT_MP4 = "https://dl-a10b-1194.mypikpak.com/download/?fid=Z2oF4nO_9Fj2-4pEFcbesmknCr1LeP-srl8i-GHbBBtVErjtDepCemxDtHlbEEhmUwj6jy8_KXpsHiGIi56Dc2DoZzT-vUu_tJ2oJhKlEDU=&from=5&verno=3&prod=pikpak&expire=1797756436&g=2363C54798E45C2D68BFC21CA77B09A57A9AC3E9&ui=ayJekMrtsT7Nin_5&t=0&ms=4194304&th=4194304&f=2196940554&alt=0&us=0&hspu=&po=0&fileid=VP92krFhMJ-_rB5BkQZ01BGKo2&x_nd=0&userid=ayJekMrtsT7Nin_5&pr=XQPkPvr9WWiIuMvELmrVepJLCgQ4KCvdWwo23E6JhfEzYLtPHP8LuxaRY0ziQ0JHfDB-P7c3owzPRI09yUHgw2uca887nLWR-orOqtq_-ZGpUULIlTw4mUQcQ558y3ekAQEuQZQ_QAEtTxtGxdh_su7XfMsn-81SpNGg6doho5tEii4wy9hkZJ9C8h2auy9kanc-z0Pz9f__wM-zo5Mi4i171k5DUzHzcFc7RvPetiReNDQpq4CEWOni7aM_YcMGrhhIBbxAaxZfKmHmY1zJ7KpULfOEP4VQH0zBFVxF2ntS1v76NFzaH5XXWODl5qCbhtF0CbTVtLRpcawT2tNVdUEV7MPVa6hXEGaDswqGDQoQZNSoyBo5r3uzmUIieslj272BBejUETnvrc8VwwNhiDdQ4s1X9YBGCUHokyOk6jtMJ_gAGSRyG3BEe56YvKHFuRCJuGMm8XNbI4mtFVf8smpq0Gy5xo1uGd8g9N0gCNOqwThaBrAx7Zi8Cdj1ckI3HZv4Ypxs4trs1YIaMjwgWO7vYy45u2dmB6dVSEtPMNg=&sign=D6051C393F47372AC6F954BE261C6963"
     id = "VP92krFhMJ-_rB5BkQZ01BGKo2"
     IDX_FILE = "stream.idx"
     print(f"1. 生成纯净 init.mp4 (压缩开关: {USE_COMPRESSION})...")
@@ -57,10 +57,48 @@ def preprocess():
     os.remove(init)
 
     print("2. 扫描原文件并打包二进制索引...")
-    probe_data = json.loads(subprocess.check_output([
+    json_path="p.json"
+    interval=15
+    print(f"启动 ffprobe 扫描数据包，输出至 {json_path}...", flush=True)
+    start_time = time.time()
+    cmd = [
         "ffprobe", "-v", "quiet", "-print_format", "json",
         "-show_streams", "-show_packets", INPUT_MP4
+    ]
+    with open(json_path, "w", encoding="utf-8") as out_file:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=out_file,
+            stderr=subprocess.PIPE,  # 捕获错误日志
+            text=True
+        )
+
+        # 2. 非阻塞轮询：只要 proc.poll() 为 None，就说明还没跑完
+        while proc.poll() is None:
+            time.sleep(interval)  # 每隔 15 秒检查一次
+            elapsed = int(time.time() - start_time)
+            
+            # 读取文件元数据大小，不读取文件内容，零性能影响
+            size_bytes = os.path.getsize(json_path) if os.path.exists(json_path) else 0
+            size_mb = size_bytes / (1024 * 1024)
+            
+            print(f"[进度监控] 已耗时 {elapsed}s | {json_path} 当前大小: {size_mb:.2f} MB", flush=True)
+    # 3. 跳出循环说明进程已彻底结束，检查是否正常退出
+    if proc.returncode != 0:
+        err_msg = proc.stderr.read()
+        raise RuntimeError(f"ffprobe 执行失败 (退出码 {proc.returncode}):\n{err_msg}")
+
+    final_mb = os.path.getsize(json_path) / (1024 * 1024)
+    print(f"ffprobe 扫描完成！总耗时 {int(time.time() - start_time)}s，最终大小: {final_mb:.2f} MB", flush=True)
+    probe_data = json.loads(subprocess.check_output([
+        "cat", out_file
     ]))
+    os.remove(out_file)
+
+    # probe_data = json.loads(subprocess.check_output([
+    #     "ffprobe", "-v", "quiet", "-print_format", "json",
+    #     "-show_streams", "-show_packets", INPUT_MP4
+    # ]))
 
     streams = {}
     for s in probe_data["streams"]:

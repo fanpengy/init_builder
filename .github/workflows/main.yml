@@ -20,7 +20,7 @@ jobs:
 
       # 4. 运行你的脚本
       - name: 运行 Python 脚本
-        run: python main.py
+        run: python -u main.py
 
       # 5. 把脚本生成的文件打包成下载附件
       - name: 上传结果附件
