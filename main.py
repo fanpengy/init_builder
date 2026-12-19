@@ -290,7 +290,7 @@ def preprocess():
     print("2. 扫描原文件并打包二进制索引...")
     probe_data = generate_probe_data(output_path)
 
-    package_index(probe_data, init_ts_map, init_bytes, IDX_FILE)
+    package_index(probe_data, init_ts_map, init_bytes, IDX_FILE, video_id)
 
     
 
