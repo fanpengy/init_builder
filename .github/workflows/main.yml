@@ -1,0 +1,28 @@
+name: 手动测试视频信息提取
+
+# 1. 仅开启手动触发
+on:
+  workflow_dispatch:
+
+jobs:
+  test-job:
+    runs-on: ubuntu-latest
+    steps:
+      # 2. 把你的仓库代码下载到云端虚拟机
+      - name: 拉取仓库代码
+        uses: actions/checkout@v4
+
+      # 3. 确保环境中有最新版 ffmpeg 和 ffprobe
+      - name: 安装 FFmpeg
+        uses: FedericoCarboni/setup-ffmpeg@v3
+
+      # 4. 运行你的脚本
+      - name: 运行 Python 脚本
+        run: python main.py
+
+      # 5. 把脚本生成的文件打包成下载附件
+      - name: 上传结果附件
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-info-output    # 下载后的压缩包名称
+          path: stream.idx           # 对应脚本里的 output_path（如果有多个文件，可换行写多个，或直接填文件夹名）
