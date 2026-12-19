@@ -1,15 +1,18 @@
-name: 手动测试视频信息提取
+name: API 远程触发视频处理
 
-# 1. 仅开启手动触发
 on:
   workflow_dispatch:
+    inputs:
+      video_id:
+        description: '视频 ID'
+        required: true
+        type: string
 
 jobs:
-  test-job:
+  build-idx:
     runs-on: ubuntu-latest
     steps:
-      # 2. 把你的仓库代码下载到云端虚拟机
-      - name: 拉取仓库代码
+      - name: 拉取代码
         uses: actions/checkout@v4
 
       # 3. 确保环境中有最新版 ffmpeg 和 ffprobe
@@ -18,13 +21,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg aria2
 
-      # 4. 运行你的脚本
-      - name: 运行 Python 脚本
-        run: python -u main.py
+      - name: 运行 Python 脚本并传入参数
+        # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
+        run: python -u main.py "${{ github.event.inputs.video_id }}" "${{ secrets.server_base }}"
 
-      # 5. 把脚本生成的文件打包成下载附件
-      - name: 上传结果附件
+      - name: 上传 {id}.idx 附件
         uses: actions/upload-artifact@v4
         with:
-          name: video-info-output    # 下载后的压缩包名称
-          path: stream.idx           # 对应脚本里的 output_path（如果有多个文件，可换行写多个，或直接填文件夹名）
+          name: idx-${{ github.event.inputs.video_id }}
+          path: ${{ github.event.inputs.video_id }}.idx
+      - name: 发送完成通知与下载链接
+        if: success()                          # 仅当前面全部成功时才发送
+        run: |
+          ARTIFACT_ID="${{ steps.upload.outputs.artifact-id }}"
+          VIDEO_ID="${{ github.event.inputs.video_id }}"
+          SERVER_BASE="${{ secrets.server_base }}"
+          URL="$SERVER_BASE/nas/record"
+          curl -X POST $URL \
+            -H "Content-Type: application/json" \
+            -d "{\"video_id\": $VIDEO_ID, \"artifact_id\": $ARTIFACT_ID}"

@@ -4,6 +4,9 @@ import subprocess
 import os
 import zlib
 import time
+import sys
+import urllib.parse
+import urllib.request
 
 def get_init_timescales(init_path: str) -> dict:
     out = subprocess.check_output([
@@ -24,39 +27,7 @@ def pack_bits(bit_list: list) -> bytes:
             out[i // 8] |= (1 << (7 - (i % 8)))
     return bytes(out)
 
-def preprocess():
-    USE_COMPRESSION = True
-    TARGET_DURATION = 30.0
-    INPUT_MP4 = "https://dl-a10b-1194.mypikpak.com/download/?fid=Z2oF4nO_9Fj2-4pEFcbesmknCr1LeP-srl8i-GHbBBtVErjtDepCemxDtHlbEEhmUwj6jy8_KXpsHiGIi56Dc2DoZzT-vUu_tJ2oJhKlEDU=&from=5&verno=3&prod=pikpak&expire=1797756436&g=2363C54798E45C2D68BFC21CA77B09A57A9AC3E9&ui=ayJekMrtsT7Nin_5&t=0&ms=4194304&th=4194304&f=2196940554&alt=0&us=0&hspu=&po=0&fileid=VP92krFhMJ-_rB5BkQZ01BGKo2&x_nd=0&userid=ayJekMrtsT7Nin_5&pr=XQPkPvr9WWiIuMvELmrVepJLCgQ4KCvdWwo23E6JhfEzYLtPHP8LuxaRY0ziQ0JHfDB-P7c3owzPRI09yUHgw2uca887nLWR-orOqtq_-ZGpUULIlTw4mUQcQ558y3ekAQEuQZQ_QAEtTxtGxdh_su7XfMsn-81SpNGg6doho5tEii4wy9hkZJ9C8h2auy9kanc-z0Pz9f__wM-zo5Mi4i171k5DUzHzcFc7RvPetiReNDQpq4CEWOni7aM_YcMGrhhIBbxAaxZfKmHmY1zJ7KpULfOEP4VQH0zBFVxF2ntS1v76NFzaH5XXWODl5qCbhtF0CbTVtLRpcawT2tNVdUEV7MPVa6hXEGaDswqGDQoQZNSoyBo5r3uzmUIieslj272BBejUETnvrc8VwwNhiDdQ4s1X9YBGCUHokyOk6jtMJ_gAGSRyG3BEe56YvKHFuRCJuGMm8XNbI4mtFVf8smpq0Gy5xo1uGd8g9N0gCNOqwThaBrAx7Zi8Cdj1ckI3HZv4Ypxs4trs1YIaMjwgWO7vYy45u2dmB6dVSEtPMNg=&sign=D6051C393F47372AC6F954BE261C6963"
-    id = "VP92krFhMJ-_rB5BkQZ01BGKo2"
-    IDX_FILE = "stream.idx"
-    # print(f"1. 生成纯净 init.mp4 (压缩开关: {USE_COMPRESSION})...")
-    # temp_init = "temp_init.mp4"
-    # subprocess.run([
-    #     "ffmpeg", "-y", "-i", INPUT_MP4, "-t", "0", "-c", "copy",
-    #     "-movflags", "frag_keyframe+empty_moov+default_base_moof", temp_init
-    # ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-    
-    # with open(temp_init, "rb") as f:
-    #     raw_init = f.read()
-    # os.remove(temp_init)
-
-    # init = "init"
-    # init_bytes = bytearray()
-    # p = 0
-    # while p < len(raw_init):
-    #     sz, btype = struct.unpack(">I4s", raw_init[p:p+8])
-    #     if btype in (b"ftyp", b"moov"):
-    #         init_bytes.extend(raw_init[p:p+sz])
-    #     p += sz
-    # init_bytes = bytes(init_bytes)
-
-    # with open(init, "wb") as f:
-    #     f.write(init_bytes)
-    # init_ts_map = get_init_timescales(init)
-    # os.remove(init)
-
-    output_path="temp_video.mp4"
+def download_video(output_path: str, video_url: str):
     interval=15
     if os.path.exists(output_path):
         os.remove(output_path)
@@ -70,7 +41,7 @@ def preprocess():
         "--file-allocation=none",    # 关闭预分配，这样 os.path.getsize() 看到的就是真实已下载字节数！
         "--summary-interval=0",      # 关闭默认冗长的汇总刷屏
         "-o", output_path,
-        INPUT_MP4
+        video_url
     ]
     print(f"开始多线程下载视频 -> {output_path}", flush=True)
     start_time = time.time()
@@ -116,10 +87,10 @@ def preprocess():
         flush=True
     )
 
-    print(f"1. 生成纯净 init.mp4 (压缩开关: {USE_COMPRESSION})...")
+def generate_init(video_path: str) -> bytes:
     temp_init = "temp_init.mp4"
     subprocess.run([
-        "ffmpeg", "-y", "-i", output_path, "-t", "0", "-c", "copy",
+        "ffmpeg", "-y", "-i", video_path, "-t", "0", "-c", "copy",
         "-movflags", "frag_keyframe+empty_moov+default_base_moof", temp_init
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
     
@@ -127,7 +98,6 @@ def preprocess():
         raw_init = f.read()
     os.remove(temp_init)
 
-    init = "init"
     init_bytes = bytearray()
     p = 0
     while p < len(raw_init):
@@ -136,55 +106,28 @@ def preprocess():
             init_bytes.extend(raw_init[p:p+sz])
         p += sz
     init_bytes = bytes(init_bytes)
+    return init_bytes
 
+def get_init_ts_map(init_bytes: bytes):
+    init = "init"
     with open(init, "wb") as f:
         f.write(init_bytes)
     init_ts_map = get_init_timescales(init)
     os.remove(init)
-    # json_path="p.json"
-    # interval=15
-    # print(f"启动 ffprobe 扫描数据包，输出至 {json_path}...", flush=True)
-    # start_time = time.time()
-    # cmd = [
-    #     "ffprobe", "-v", "quiet", "-print_format", "json",
-    #     "-show_streams", "-show_packets", INPUT_MP4
-    # ]
-    # with open(json_path, "w", encoding="utf-8") as out_file:
-    #     proc = subprocess.Popen(
-    #         cmd,
-    #         stdout=out_file,
-    #         stderr=subprocess.PIPE,  # 捕获错误日志
-    #         text=True
-    #     )
+    return init_ts_map
 
-    #     # 2. 非阻塞轮询：只要 proc.poll() 为 None，就说明还没跑完
-    #     while proc.poll() is None:
-    #         time.sleep(interval)  # 每隔 15 秒检查一次
-    #         elapsed = int(time.time() - start_time)
-            
-    #         # 读取文件元数据大小，不读取文件内容，零性能影响
-    #         size_bytes = os.path.getsize(json_path) if os.path.exists(json_path) else 0
-    #         size_mb = size_bytes / (1024 * 1024)
-            
-    #         print(f"[进度监控] 已耗时 {elapsed}s | {json_path} 当前大小: {size_mb:.2f} MB", flush=True)
-    # # 3. 跳出循环说明进程已彻底结束，检查是否正常退出
-    # if proc.returncode != 0:
-    #     err_msg = proc.stderr.read()
-    #     raise RuntimeError(f"ffprobe 执行失败 (退出码 {proc.returncode}):\n{err_msg}")
-
-    # final_mb = os.path.getsize(json_path) / (1024 * 1024)
-    # print(f"ffprobe 扫描完成！总耗时 {int(time.time() - start_time)}s，最终大小: {final_mb:.2f} MB", flush=True)
-    # probe_data = json.loads(subprocess.check_output([
-    #     "cat", out_file
-    # ]))
-    # os.remove(out_file)
-    print("2. 扫描原文件并打包二进制索引...")
+def generate_probe_data(video_path: str):
     probe_data = json.loads(subprocess.check_output([
         "ffprobe", "-v", "quiet", "-print_format", "json",
-        "-show_streams", "-show_packets", output_path
+        "-show_streams", "-show_packets", video_path
     ]))
 
+
+
+def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_file: str):
     streams = {}
+    USE_COMPRESSION = True
+    TARGET_DURATION = 30.0
     for s in probe_data["streams"]:
         if s["codec_type"] in ("video", "audio"):
             tid = int(s["id"], 16) if isinstance(s.get("id"), str) and s["id"].startswith("0x") else int(s["index"]) + 1
@@ -308,7 +251,7 @@ def preprocess():
         len(directory_entries), len(m3u8_bytes), len(init_bytes)
     )
 
-    with open(IDX_FILE, "wb") as f:
+    with open(index_file, "wb") as f:
         f.write(file_header)
         f.write(m3u8_bytes)
         f.write(init_bytes)
@@ -316,11 +259,41 @@ def preprocess():
             f.write(struct.pack(">QII", off, clen, ulen))
         f.write(seg_data_pool)
 
-    final_size = os.path.getsize(IDX_FILE)
+    final_size = os.path.getsize(index_file)
     print("\n=== 二进制索引生成报告 ===")
     print(f"压缩模式: {'开启 (Zlib)' if USE_COMPRESSION else '关闭 (原生二进制)'}")
     print(f"未压缩前分片数据总计: {raw_total_bytes / (1024*1024):.2f} MB")
-    print(f"最终单文件 {IDX_FILE} 总大小: {final_size / (1024*1024):.2f} MB ({final_size / 1024:.1f} KB)")
+    print(f"最终单文件 {index_file} 总大小: {final_size / (1024*1024):.2f} MB ({final_size / 1024:.1f} KB)")
+
+def preprocess(id: str, server_base: str):
+    base_url= f'{server_base}/nas/play'
+    params = {"video_id": id, "type": "origin"}
+    query_string = urllib.parse.urlencode(params)
+    full_url = f"{base_url}?{query_string}"
+
+    req = urllib.request.Request(full_url, method="GET")
+    with urllib.request.urlopen(req, timeout=30) as response:
+        body = response.read().decode("utf-8")
+        data = json.loads(body)
+        print(data)
+        video_url = data.get("data")
+    IDX_FILE = "{id}.idx"
+
+    output_path="temp_video.mp4"
+    download_video(output_path, video_url)
+
+    print(f"1. 生成纯净 init.mp4...")
+    init_bytes = generate_init(output_path)
+    init_ts_map = get_init_ts_map(init_bytes)
+    
+    print("2. 扫描原文件并打包二进制索引...")
+    probe_data = generate_probe_data(output_path)
+
+    package_index(probe_data, init_ts_map, init_bytes, IDX_FILE)
+
+    
 
 if __name__ == "__main__":
-    preprocess()
+    id = sys.argv[0]
+    server_base = sys.argv[1]
+    preprocess(id, server_base)
