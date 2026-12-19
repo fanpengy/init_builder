@@ -30,6 +30,7 @@ jobs:
         run: python -u main.py
 
       - name: 上传 {id}.idx 附件
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: idx-${{ github.event.inputs.video_id }}
@@ -42,7 +43,11 @@ jobs:
           ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
           VIDEO_ID: ${{ github.event.inputs.video_id }}
         run: |
-          URL="${SERVER_BASE%/}/nas/record"
+          URL="${SERVER_BASE%/}/nas/callback"
+          PAYLOAD=$(jq -n \
+            --arg vid "$VIDEO_ID" \
+            --arg aid "$ARTIFACT_ID" \
+            '{video_id: $vid, artifact_id: $aid}')
           curl -X POST $URL \
             -H "Content-Type: application/json" \
-            -d "{\"video_id\": $VIDEO_ID, \"artifact_id\": $ARTIFACT_ID}"
+            -d "$PAYLOAD"

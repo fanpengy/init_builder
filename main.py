@@ -124,7 +124,7 @@ def generate_probe_data(video_path: str):
 
 
 
-def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_file: str):
+def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_file: str, video_id: str):
     streams = {}
     USE_COMPRESSION = True
     TARGET_DURATION = 30.0
@@ -220,7 +220,7 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
 
         seg_duration_sec = (v_count * v_def_dur) / streams[video_idx]["real_ts"]
         max_seg_dur = max(max_seg_dur, seg_duration_sec)
-        m3u8_body.append(f"#EXTINF:{seg_duration_sec:.3f},\nseg_{seq}.m4s?video_id={id}")
+        m3u8_body.append(f"#EXTINF:{seg_duration_sec:.3f},\nseg_{seq}.m4s?video_id={video_id}")
 
         packed_bits = pack_bits(interleave_bits)
         # 组装单个分片的原始二进制载荷 (44字节元信息 + 视频数组 + 音频数组 + 位图)
@@ -239,7 +239,7 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
 
     m3u8_bytes = "\n".join([
         "#EXTM3U", "#EXT-X-VERSION:7", f"#EXT-X-TARGETDURATION:{int(max_seg_dur) + 1}",
-        "#EXT-X-MEDIA-SEQUENCE:0", f'#EXT-X-MAP:URI="init.mp4?video_id={id}"'
+        "#EXT-X-MEDIA-SEQUENCE:0", f'#EXT-X-MAP:URI="init.mp4?video_id={video_id}"'
     ] + m3u8_body + ["#EXT-X-ENDLIST"]).encode("utf-8")
 
     # 写入全局 32 字节二进制文件头
