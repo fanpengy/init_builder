@@ -14,7 +14,9 @@ jobs:
 
       # 3. 确保环境中有最新版 ffmpeg 和 ffprobe
       - name: 安装 FFmpeg
-        uses: FedericoCarboni/setup-ffmpeg@v3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
 
       # 4. 运行你的脚本
       - name: 运行 Python 脚本
