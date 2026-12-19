@@ -25,8 +25,9 @@ jobs:
         env:
           # 把仓库 Secret 映射为运行时的环境变量
           SERVER_BASE: ${{ secrets.SERVER_BASE }}
+          VIDEO_ID: "${{ github.event.inputs.video_id }}"
         # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
-        run: python -u main.py "${{ github.event.inputs.video_id }}" "${{ secrets.SERVER_BASE }}"
+        run: python -u main.py
 
       - name: 上传 {id}.idx 附件
         uses: actions/upload-artifact@v4

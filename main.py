@@ -265,10 +265,11 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
     print(f"未压缩前分片数据总计: {raw_total_bytes / (1024*1024):.2f} MB")
     print(f"最终单文件 {index_file} 总大小: {final_size / (1024*1024):.2f} MB ({final_size / 1024:.1f} KB)")
 
-def preprocess(id: str):
+def preprocess():
+    video_id = os.environ.get("VIDEO_ID", "").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     base_url= f'{server_base}/nas/play'
-    params = {"video_id": id, "type": "origin"}
+    params = {"video_id": video_id, "type": "origin"}
     query_string = urllib.parse.urlencode(params)
     full_url = f"{base_url}?{query_string}"
 
@@ -278,7 +279,7 @@ def preprocess(id: str):
         data = json.loads(body)
         print(data)
         video_url = data.get("data")
-    IDX_FILE = "{id}.idx"
+    IDX_FILE = f"{video_id}.idx"
 
     output_path="temp_video.mp4"
     download_video(output_path, video_url)
@@ -295,5 +296,4 @@ def preprocess(id: str):
     
 
 if __name__ == "__main__":
-    id = sys.argv[0]
-    preprocess(id)
+    preprocess()
