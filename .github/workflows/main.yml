@@ -16,7 +16,7 @@ jobs:
       - name: 安装 FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg aria2
 
       # 4. 运行你的脚本
       - name: 运行 Python 脚本

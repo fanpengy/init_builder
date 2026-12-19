@@ -30,10 +30,96 @@ def preprocess():
     INPUT_MP4 = "https://dl-a10b-1194.mypikpak.com/download/?fid=Z2oF4nO_9Fj2-4pEFcbesmknCr1LeP-srl8i-GHbBBtVErjtDepCemxDtHlbEEhmUwj6jy8_KXpsHiGIi56Dc2DoZzT-vUu_tJ2oJhKlEDU=&from=5&verno=3&prod=pikpak&expire=1797756436&g=2363C54798E45C2D68BFC21CA77B09A57A9AC3E9&ui=ayJekMrtsT7Nin_5&t=0&ms=4194304&th=4194304&f=2196940554&alt=0&us=0&hspu=&po=0&fileid=VP92krFhMJ-_rB5BkQZ01BGKo2&x_nd=0&userid=ayJekMrtsT7Nin_5&pr=XQPkPvr9WWiIuMvELmrVepJLCgQ4KCvdWwo23E6JhfEzYLtPHP8LuxaRY0ziQ0JHfDB-P7c3owzPRI09yUHgw2uca887nLWR-orOqtq_-ZGpUULIlTw4mUQcQ558y3ekAQEuQZQ_QAEtTxtGxdh_su7XfMsn-81SpNGg6doho5tEii4wy9hkZJ9C8h2auy9kanc-z0Pz9f__wM-zo5Mi4i171k5DUzHzcFc7RvPetiReNDQpq4CEWOni7aM_YcMGrhhIBbxAaxZfKmHmY1zJ7KpULfOEP4VQH0zBFVxF2ntS1v76NFzaH5XXWODl5qCbhtF0CbTVtLRpcawT2tNVdUEV7MPVa6hXEGaDswqGDQoQZNSoyBo5r3uzmUIieslj272BBejUETnvrc8VwwNhiDdQ4s1X9YBGCUHokyOk6jtMJ_gAGSRyG3BEe56YvKHFuRCJuGMm8XNbI4mtFVf8smpq0Gy5xo1uGd8g9N0gCNOqwThaBrAx7Zi8Cdj1ckI3HZv4Ypxs4trs1YIaMjwgWO7vYy45u2dmB6dVSEtPMNg=&sign=D6051C393F47372AC6F954BE261C6963"
     id = "VP92krFhMJ-_rB5BkQZ01BGKo2"
     IDX_FILE = "stream.idx"
+    # print(f"1. 生成纯净 init.mp4 (压缩开关: {USE_COMPRESSION})...")
+    # temp_init = "temp_init.mp4"
+    # subprocess.run([
+    #     "ffmpeg", "-y", "-i", INPUT_MP4, "-t", "0", "-c", "copy",
+    #     "-movflags", "frag_keyframe+empty_moov+default_base_moof", temp_init
+    # ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    
+    # with open(temp_init, "rb") as f:
+    #     raw_init = f.read()
+    # os.remove(temp_init)
+
+    # init = "init"
+    # init_bytes = bytearray()
+    # p = 0
+    # while p < len(raw_init):
+    #     sz, btype = struct.unpack(">I4s", raw_init[p:p+8])
+    #     if btype in (b"ftyp", b"moov"):
+    #         init_bytes.extend(raw_init[p:p+sz])
+    #     p += sz
+    # init_bytes = bytes(init_bytes)
+
+    # with open(init, "wb") as f:
+    #     f.write(init_bytes)
+    # init_ts_map = get_init_timescales(init)
+    # os.remove(init)
+
+    output_path="temp_video.mp4"
+    interval=15
+    if os.path.exists(output_path):
+        os.remove(output_path)
+    if os.path.exists(output_path + ".aria2"):
+        os.remove(output_path + ".aria2")
+    cmd = [
+        "aria2c",
+        "-x", "16",                  # 单服务器最大16线程
+        "-s", "16",                  # 分成16片并发下载
+        "-k", "1M",                  # 最小分片大小1MB
+        "--file-allocation=none",    # 关闭预分配，这样 os.path.getsize() 看到的就是真实已下载字节数！
+        "--summary-interval=0",      # 关闭默认冗长的汇总刷屏
+        "-o", output_path,
+        INPUT_MP4
+    ]
+    print(f"开始多线程下载视频 -> {output_path}", flush=True)
+    start_time = time.time()
+
+    # 1. 使用 Popen 非阻塞启动下载进程
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.DEVNULL,   # 屏蔽 aria2 频繁刷屏的进度条，避免撑爆 GitHub 日志
+        stderr=subprocess.PIPE,
+        text=True
+    )
+
+    last_size = 0
+    # 2. 轮询监控：只要 proc.poll() 为 None 说明还在下载
+    while proc.poll() is None:
+        time.sleep(interval)
+        elapsed = int(time.time() - start_time)
+
+        if os.path.exists(output_path):
+            current_size = os.path.getsize(output_path)
+            # 计算这 5 秒内的平均下载速度 (MB/s)
+            speed_mb = (current_size - last_size) / interval / (1024 * 1024)
+            total_mb = current_size / (1024 * 1024)
+            last_size = current_size
+
+            print(
+                f"[下载监控] 已耗时 {elapsed}s | 已下载: {total_mb:.2f} MB | 当前速度: {speed_mb:.2f} MB/s",
+                flush=True
+            )
+        else:
+            print(f"[下载监控] 已耗时 {elapsed}s | 正在连接服务器...", flush=True)
+
+    # 3. 检查是否下载成功
+    if proc.returncode != 0:
+        err_msg = proc.stderr.read()
+        raise RuntimeError(f"aria2c 下载失败 (退出码 {proc.returncode}):\n{err_msg}")
+
+    final_mb = os.path.getsize(output_path) / (1024 * 1024)
+    total_time = max(1, int(time.time() - start_time))
+    avg_speed = final_mb / total_time
+    print(
+        f"下载完成！文件总大小: {final_mb:.2f} MB | 总耗时: {total_time}s | 平均速度: {avg_speed:.2f} MB/s",
+        flush=True
+    )
+
     print(f"1. 生成纯净 init.mp4 (压缩开关: {USE_COMPRESSION})...")
     temp_init = "temp_init.mp4"
     subprocess.run([
-        "ffmpeg", "-y", "-i", INPUT_MP4, "-t", "0", "-c", "copy",
+        "ffmpeg", "-y", "-i", output_path, "-t", "0", "-c", "copy",
         "-movflags", "frag_keyframe+empty_moov+default_base_moof", temp_init
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
     
@@ -55,50 +141,48 @@ def preprocess():
         f.write(init_bytes)
     init_ts_map = get_init_timescales(init)
     os.remove(init)
-
-    print("2. 扫描原文件并打包二进制索引...")
-    json_path="p.json"
-    interval=15
-    print(f"启动 ffprobe 扫描数据包，输出至 {json_path}...", flush=True)
-    start_time = time.time()
-    cmd = [
-        "ffprobe", "-v", "quiet", "-print_format", "json",
-        "-show_streams", "-show_packets", INPUT_MP4
-    ]
-    with open(json_path, "w", encoding="utf-8") as out_file:
-        proc = subprocess.Popen(
-            cmd,
-            stdout=out_file,
-            stderr=subprocess.PIPE,  # 捕获错误日志
-            text=True
-        )
-
-        # 2. 非阻塞轮询：只要 proc.poll() 为 None，就说明还没跑完
-        while proc.poll() is None:
-            time.sleep(interval)  # 每隔 15 秒检查一次
-            elapsed = int(time.time() - start_time)
-            
-            # 读取文件元数据大小，不读取文件内容，零性能影响
-            size_bytes = os.path.getsize(json_path) if os.path.exists(json_path) else 0
-            size_mb = size_bytes / (1024 * 1024)
-            
-            print(f"[进度监控] 已耗时 {elapsed}s | {json_path} 当前大小: {size_mb:.2f} MB", flush=True)
-    # 3. 跳出循环说明进程已彻底结束，检查是否正常退出
-    if proc.returncode != 0:
-        err_msg = proc.stderr.read()
-        raise RuntimeError(f"ffprobe 执行失败 (退出码 {proc.returncode}):\n{err_msg}")
-
-    final_mb = os.path.getsize(json_path) / (1024 * 1024)
-    print(f"ffprobe 扫描完成！总耗时 {int(time.time() - start_time)}s，最终大小: {final_mb:.2f} MB", flush=True)
-    probe_data = json.loads(subprocess.check_output([
-        "cat", out_file
-    ]))
-    os.remove(out_file)
-
-    # probe_data = json.loads(subprocess.check_output([
+    # json_path="p.json"
+    # interval=15
+    # print(f"启动 ffprobe 扫描数据包，输出至 {json_path}...", flush=True)
+    # start_time = time.time()
+    # cmd = [
     #     "ffprobe", "-v", "quiet", "-print_format", "json",
     #     "-show_streams", "-show_packets", INPUT_MP4
+    # ]
+    # with open(json_path, "w", encoding="utf-8") as out_file:
+    #     proc = subprocess.Popen(
+    #         cmd,
+    #         stdout=out_file,
+    #         stderr=subprocess.PIPE,  # 捕获错误日志
+    #         text=True
+    #     )
+
+    #     # 2. 非阻塞轮询：只要 proc.poll() 为 None，就说明还没跑完
+    #     while proc.poll() is None:
+    #         time.sleep(interval)  # 每隔 15 秒检查一次
+    #         elapsed = int(time.time() - start_time)
+            
+    #         # 读取文件元数据大小，不读取文件内容，零性能影响
+    #         size_bytes = os.path.getsize(json_path) if os.path.exists(json_path) else 0
+    #         size_mb = size_bytes / (1024 * 1024)
+            
+    #         print(f"[进度监控] 已耗时 {elapsed}s | {json_path} 当前大小: {size_mb:.2f} MB", flush=True)
+    # # 3. 跳出循环说明进程已彻底结束，检查是否正常退出
+    # if proc.returncode != 0:
+    #     err_msg = proc.stderr.read()
+    #     raise RuntimeError(f"ffprobe 执行失败 (退出码 {proc.returncode}):\n{err_msg}")
+
+    # final_mb = os.path.getsize(json_path) / (1024 * 1024)
+    # print(f"ffprobe 扫描完成！总耗时 {int(time.time() - start_time)}s，最终大小: {final_mb:.2f} MB", flush=True)
+    # probe_data = json.loads(subprocess.check_output([
+    #     "cat", out_file
     # ]))
+    # os.remove(out_file)
+    print("2. 扫描原文件并打包二进制索引...")
+    probe_data = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "quiet", "-print_format", "json",
+        "-show_streams", "-show_packets", output_path
+    ]))
 
     streams = {}
     for s in probe_data["streams"]:
