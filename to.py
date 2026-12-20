@@ -4,8 +4,9 @@ import urllib.request
 import json
 import time
 import requests
+from typing import Optional
 import subprocess
-from urllib.parse import urljoin
+from urllib.parse import urlparse, urlunparse, urljoin
 
 HEADERS = {
     "Sec-Fetch-Site": "same-site",
@@ -21,25 +22,133 @@ HEADERS = {
     "Connection": "keep-alive"
 }
 
+def fetch_token_by_video_id(video_id: str) -> str:
+    """1. 通过video_id获取token"""
+    url = f'https://vid-snap-player.com/api/playlist-token/{video_id}'
+    headers = {
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip, deflate",
+        "Accept-Language": "zh-CN,zh-Hans;q=0.9",
+        "Connection": "keep-alive",
+        "Host": urlparse(url).hostname,
+        "Referer": "https://vid-snap-player.com/",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Safari/605.1.15",
+    }
+
+    resp = requests.get(url=url, headers=headers)
+    resp.raise_for_status()
+    data = resp.json()
+    return data['t']
+
+
+def get_redirect_location(token: str, sid: str) -> str:
+    """2. 请求上游,不跟随重定向,拿Location"""
+    headers = {
+        "Accept": "*/*",
+        "Referer": f"https://vid-snap-player.com/embed/{sid}",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Safari/605.1.15",
+    }
+
+    resp = requests.get(url=f'https://vid-snap-player.com/v/{token}', headers=headers, allow_redirects=False)
+    if resp.status not in (301, 302, 303, 307, 308):
+        raise RuntimeError(f"预期重定向,上游返回 {resp.status}")
+    loc = resp.headers.get("Location")
+    if not loc:
+        raise RuntimeError("上游响应缺少Location头")
+    return loc
+
+
+def fetch_playlist_m3u8(redirect_url: str) -> str:
+    """3. 请求playlist.m3u8(多清晰度索引),自动解压gzip/deflate"""
+    headers = {
+        "Accept": "*/*",
+        "Accept-Encoding": "gzip, deflate",
+        "Accept-Language": "zh-CN,zh-Hans;q=0.9",
+        "Connection": "keep-alive",
+        "Host": urlparse(redirect_url).hostname,
+        "Origin": "https://vid-snap-player.com",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Safari/605.1.15",
+    }
+    resp = requests.get(url=redirect_url, headers=headers)
+    resp.raise_for_status()
+    return resp.text
+
+def fetch_video_m3u8(media_url: str) -> str:
+    """4. 请求video.m3u8(分片清单),自动解压gzip/deflate"""
+    headers = {
+        "Accept": "*/*",
+        "Accept-Encoding": "gzip, deflate",
+        "Accept-Language": "zh-CN,zh-Hans;q=0.9",
+        "Connection": "keep-alive",
+        "Host": urlparse(media_url).hostname,
+        "Origin": "https://vid-snap-player.com",
+        "Referer": "https://vid-snap-player.com/",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Safari/605.1.15",
+    }
+    resp = requests.get(url=media_url, headers=headers)
+    resp.raise_for_status()
+    return resp.text
+
+def get_m3u8_count(raw_text):
+    count = 0
+    for line in raw_text.splitlines():
+        line_stripped = line.strip()
+        if not line_stripped or line_stripped.startswith("#"):
+            continue
+        count += 1
+    return count
+
+def pull_full_hls_chain(video_id: str) -> tuple[str, str, str]:
+    """
+    完整上游链路:token -> redirect -> playlist -> video.m3u8
+    返回:video_m3u8原文,base_prefix,video_m3u8完整url
+    """
+    token = fetch_token_by_video_id(video_id)
+    redirect_loc = get_redirect_location(token, video_id)
+    playlist_text = fetch_playlist_m3u8(redirect_loc)
+
+    lines = [l.strip() for l in playlist_text.splitlines() if l.strip()]
+    media_uri: Optional[str] = None
+    for line in lines:
+        if not line.startswith("#"):
+            media_uri = line
+            break
+    if media_uri is None:
+        raise RuntimeError("playlist.m3u8 没有找到清晰度地址")
+
+    media_abs_url = urljoin(redirect_loc, media_uri)
+    video_m3u8_raw = fetch_video_m3u8(media_abs_url)
+
+    parsed = urlparse(media_abs_url)
+    path_dir = parsed.path.rsplit("/", 1)[0] + "/"
+    base_prefix = urlunparse((parsed.scheme, parsed.netloc, path_dir, "", "", ""))
+    return video_m3u8_raw, base_prefix, media_abs_url
+
 def download_segment(url: str, save_path: str):
     resp = requests.get(url, headers=HEADERS, timeout=30)
     resp.raise_for_status()
     with open(save_path, "wb") as f:
         f.write(resp.content)
 
-def get_base_url(url: str):
+def get_base_url(video_id: str):
     while True:
-        req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req, timeout=30) as response:
-            body = response.read().decode("utf-8")
-            data = json.loads(body)
-            if data.get("fail"):
-                time.sleep(5)
-                continue
-            else:
-                base_url = data.get("base_url")
-                ts_count = data.get("ts_count")
-                return base_url, ts_count
+        try:
+            m3u8_raw, base_url, _ = pull_full_hls_chain(video_id=video_id)
+            ts_count = get_m3u8_count(m3u8_raw)
+            return base_url, ts_count
+        except Exception as e:
+            print(f"出现异常, 即将重试: {str(e)}")
+            time.sleep(15)
+            continue
 
 def merge_video(list_file: str, output_file: str):
     cmd = [
@@ -162,12 +271,8 @@ if __name__ == "__main__":
     video_id = os.environ.get("VIDEO_ID", "").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     preset: str = os.environ.get("PRESET", "medium").strip()
-    path= 'nas/redirect'
-    params = {"sid": video_id}
-    query_string = urllib.parse.urlencode(params)
-    full_url = f"{server_base}/{path}?{query_string}"
 
-    base_url, ts_count = get_base_url(full_url)
+    base_url, ts_count = get_base_url(video_id)
     # 获取seg_fromat(seg_fromat先写死)
     # 下载，出现异常则重新获取base_url
     ts_dir = "ts_temp"
@@ -191,7 +296,7 @@ if __name__ == "__main__":
                     except Exception as e:
                         time.sleep(5)
                         print(f"下载分片{idx+1}失败,即将重试")
-                        base_url, _ = get_base_url(full_url)
+                        base_url, _ = get_base_url(video_id)
                         continue
 
             concat_f.write(f"file '{os.path.abspath(seg_path)}'\n")
