@@ -7,20 +7,7 @@ import requests
 from typing import Optional
 import subprocess
 from urllib.parse import urlparse, urlunparse, urljoin
-
-HEADERS = {
-    "Sec-Fetch-Site": "same-site",
-    "Accept": "*/*",
-    "Origin": "https://vid-snap-player.com",
-    "Sec-Fetch-Dest": "empty",
-    "Accept-Language": "zh-CN,zh-Hans;q=0.9",
-    "Sec-Fetch-Mode": "cors",
-    "Host": "o-lvuv4rkrnx.vid-snap-player.com",
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Safari/605.1.15",
-    "Referer": "https://vid-snap-player.com/",
-    "Accept-Encoding": "gzip, deflate, br",
-    "Connection": "keep-alive"
-}
+import traceback
 
 def fetch_token_by_video_id(video_id: str) -> str:
     """1. 通过video_id获取token"""
@@ -56,7 +43,7 @@ def get_redirect_location(token: str, sid: str) -> str:
     }
 
     resp = requests.get(url=f'https://vid-snap-player.com/v/{token}', headers=headers, allow_redirects=False)
-    if resp.status not in (301, 302, 303, 307, 308):
+    if resp.status_code not in (301, 302, 303, 307, 308):
         raise RuntimeError(f"预期重定向,上游返回 {resp.status}")
     loc = resp.headers.get("Location")
     if not loc:
@@ -134,7 +121,20 @@ def pull_full_hls_chain(video_id: str) -> tuple[str, str, str]:
     return video_m3u8_raw, base_prefix, media_abs_url
 
 def download_segment(url: str, save_path: str):
-    resp = requests.get(url, headers=HEADERS, timeout=30)
+    headers = {
+        "Sec-Fetch-Site": "same-site",
+        "Accept": "*/*",
+        "Origin": "https://vid-snap-player.com",
+        "Sec-Fetch-Dest": "empty",
+        "Accept-Language": "zh-CN,zh-Hans;q=0.9",
+        "Sec-Fetch-Mode": "cors",
+        "Host": urlparse(url).hostname,
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.1 Safari/605.1.15",
+        "Referer": "https://vid-snap-player.com/",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Connection": "keep-alive"
+    }
+    resp = requests.get(url, headers=headers, timeout=30)
     resp.raise_for_status()
     with open(save_path, "wb") as f:
         f.write(resp.content)
@@ -146,6 +146,7 @@ def get_base_url(video_id: str):
             ts_count = get_m3u8_count(m3u8_raw)
             return base_url, ts_count
         except Exception as e:
+            traceback.print_exc()
             print(f"出现异常, 即将重试: {str(e)}")
             time.sleep(15)
             continue
@@ -268,9 +269,11 @@ if __name__ == "__main__":
     print(f"系统总逻辑核心数: {cpu_count}")
     print(f"当前进程实际可用核心数: {usable_cpus}")
     # 获取base_url和ts_count
-    video_id = os.environ.get("VIDEO_ID", "").strip()
-    server_base: str = os.environ.get("SERVER_BASE", "").strip()
-    preset: str = os.environ.get("PRESET", "medium").strip()
+    # video_id = os.environ.get("VIDEO_ID", "").strip()
+    # server_base: str = os.environ.get("SERVER_BASE", "").strip()
+    # preset: str = os.environ.get("PRESET", "medium").strip()
+    video_id = "218ce288-c22d-4430-a98e-87939ab2df3c"
+    preset: str = "medium"
 
     base_url, ts_count = get_base_url(video_id)
     # 获取seg_fromat(seg_fromat先写死)
@@ -295,6 +298,7 @@ if __name__ == "__main__":
                         break
                     except Exception as e:
                         time.sleep(5)
+                        traceback.print_exc()
                         print(f"下载分片{idx+1}失败,即将重试")
                         base_url, _ = get_base_url(video_id)
                         continue
