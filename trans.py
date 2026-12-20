@@ -80,7 +80,7 @@ def get_duration(input_file):
     return float(data["format"]["duration"])
 
 
-def run_ffmpeg_with_interval_log(input_file, output_file, preset, interval=5.0):
+def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, interval=5.0):
     """每隔 interval 秒打印一行当前转码进度"""
     total_duration = get_duration(input_file)
 
@@ -146,6 +146,7 @@ def run_ffmpeg_with_interval_log(input_file, output_file, preset, interval=5.0):
     process.wait()
     if process.returncode == 0:
         print("✅ 转码全部完成！", flush=True)
+        os.replace(output_file, final_file)
     else:
         print(f"❌ 转码出错:\n{process.stderr.read()}", flush=True)
 
@@ -167,6 +168,7 @@ if __name__ == "__main__":
         data = json.loads(body)
         video_url = data.get("data")
     input = "input.mp4"
-    output = f"{video_id}.xx"
+    output = f"{video_id}.mp4"
+    final = f"{video_id}.xx"
     download_video(input, video_url)
-    run_ffmpeg_with_interval_log(input, output, preset, interval=15.0)
+    run_ffmpeg_with_interval_log(input, output, final, preset, interval=15.0)
