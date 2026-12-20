@@ -9,6 +9,7 @@ from typing import Optional
 import subprocess
 from urllib.parse import urlparse, urlunparse, urljoin
 import traceback
+import math
 
 def fetch_token_by_video_id(video_id: str) -> str:
     """1. 通过video_id获取token"""
@@ -271,20 +272,29 @@ if __name__ == "__main__":
     print(f"当前进程实际可用核心数: {usable_cpus}")
     # 获取base_url和ts_count
     video_id = os.environ.get("VIDEO_ID", "").strip()
-    server_base: str = os.environ.get("SERVER_BASE", "").strip()
     preset: str = os.environ.get("PRESET", "medium").strip()
+    seg_index: int = int(os.environ.get("INDEX", "1").strip())
+    seg_count: int = int(os.environ.get("COUNT", "2").strip())
     # video_id = "218ce288-c22d-4430-a98e-87939ab2df3c"
     # preset: str = "medium"
 
+
     base_url, ts_count = get_base_url(video_id)
+    seg = math.ceil(ts_count / seg_count)
+    start = (seg_index - 1) * seg
+    end = start + seg - 1
+    if end >=ts_count:
+        end = ts_count - 1
+    seg_total = end - start + 1
+    print(f"{start}-{end}-{seg_total}")
     # 获取seg_fromat(seg_fromat先写死)
     # 下载，出现异常则重新获取base_url
     ts_dir = "ts_temp"
     os.makedirs(ts_dir, exist_ok=True)
     ts_list_file = os.path.join(ts_dir, "concat_list.txt")
     with open(ts_list_file, "w", encoding="utf-8") as concat_f:
-        for idx in range(ts_count):
-            seg_uri = f"video{idx}.png"
+        for idx in range(seg_total):
+            seg_uri = f"video{idx + start}.png"
             seg_name = f"seg_{idx:06d}.ts"
             seg_path = os.path.join(ts_dir, seg_name)
 
@@ -310,7 +320,7 @@ if __name__ == "__main__":
     # 合并
     input = "input.mp4"
     output = "output.mp4"
-    final = "output.xx"
+    final = f"{video_id}_{seg_index}.xx"
     merge_video(ts_list_file, input)
     shutil.rmtree(ts_dir)
     # 转码
