@@ -95,6 +95,8 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
         preset,
         "-c:a",
         "copy",
+        "-tag:v",
+        "hvc1",
         "-loglevel",
         "error",  # 屏蔽无关信息，只保留报错
         "-nostats",  # 关闭默认刷屏状态
@@ -153,6 +155,14 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
 
 # 测试运行：每 5 秒打印一次进度
 if __name__ == "__main__":
+    cpu_count = os.cpu_count()
+    if hasattr(os, "sched_getaffinity"):
+        usable_cpus = len(os.sched_getaffinity(0))
+    else:
+        usable_cpus = os.cpu_count()
+
+    print(f"系统总逻辑核心数: {cpu_count}")
+    print(f"当前进程实际可用核心数: {usable_cpus}")
     video_id = os.environ.get("VIDEO_ID", "medium").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     preset: str = os.environ.get("PRESET", "").strip()
