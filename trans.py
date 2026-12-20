@@ -163,9 +163,9 @@ if __name__ == "__main__":
 
     print(f"系统总逻辑核心数: {cpu_count}")
     print(f"当前进程实际可用核心数: {usable_cpus}")
-    video_id = os.environ.get("VIDEO_ID", "medium").strip()
+    video_id = os.environ.get("VIDEO_ID", "").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
-    preset: str = os.environ.get("PRESET", "").strip()
+    preset: str = os.environ.get("PRESET", "medium").strip()
     base_url= f'{server_base}/nas/play'
     params = {"video_id": video_id, "type": "origin"}
     query_string = urllib.parse.urlencode(params)

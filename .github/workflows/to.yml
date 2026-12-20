@@ -1,0 +1,46 @@
+name: m3u8
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: '视频 ID'
+        required: true
+        type: string
+      preset:
+        description: '预设参数'
+        required: false
+        type: string
+
+jobs:
+  m3u8:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      # 3. 确保环境中有最新版 ffmpeg 和 ffprobe
+      - name: 安装 FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg aria2
+      
+      - name: 安装依赖
+        run: |
+          pip install requests
+
+      - name: 运行 Python 脚本并传入参数
+        env:
+          # 把仓库 Secret 映射为运行时的环境变量
+          SERVER_BASE: ${{ secrets.SERVER_BASE }}
+          VIDEO_ID: "${{ github.event.inputs.video_id }}"
+          PRESET: "${{ github.event.inputs.preset }}"
+        # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
+        run: python -u to.py
+
+      - name: 上传附件
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: m3u8-output
+          path: output.xx
