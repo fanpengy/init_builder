@@ -1,6 +1,7 @@
 import os
 import urllib.parse
 import urllib.request
+import shutil
 import json
 import time
 import requests
@@ -311,5 +312,6 @@ if __name__ == "__main__":
     output = "output.mp4"
     final = "output.xx"
     merge_video(ts_list_file, input)
+    shutil.rmtree(ts_dir)
     # 转码
     run_ffmpeg_with_interval_log(input, output, final, preset, interval=15.0)
