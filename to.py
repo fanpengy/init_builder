@@ -269,11 +269,11 @@ if __name__ == "__main__":
     print(f"系统总逻辑核心数: {cpu_count}")
     print(f"当前进程实际可用核心数: {usable_cpus}")
     # 获取base_url和ts_count
-    # video_id = os.environ.get("VIDEO_ID", "").strip()
-    # server_base: str = os.environ.get("SERVER_BASE", "").strip()
-    # preset: str = os.environ.get("PRESET", "medium").strip()
-    video_id = "218ce288-c22d-4430-a98e-87939ab2df3c"
-    preset: str = "medium"
+    video_id = os.environ.get("VIDEO_ID", "").strip()
+    server_base: str = os.environ.get("SERVER_BASE", "").strip()
+    preset: str = os.environ.get("PRESET", "medium").strip()
+    # video_id = "218ce288-c22d-4430-a98e-87939ab2df3c"
+    # preset: str = "medium"
 
     base_url, ts_count = get_base_url(video_id)
     # 获取seg_fromat(seg_fromat先写死)
