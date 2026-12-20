@@ -152,8 +152,6 @@ def run_ffmpeg_with_interval_log(input_file, output_file, preset, interval=5.0):
 
 # 测试运行：每 5 秒打印一次进度
 if __name__ == "__main__":
-    input = "input.mp4"
-    output = "output.mp4"
     video_id = os.environ.get("VIDEO_ID", "medium").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     preset: str = os.environ.get("PRESET", "").strip()
@@ -168,6 +166,7 @@ if __name__ == "__main__":
         body = response.read().decode("utf-8")
         data = json.loads(body)
         video_url = data.get("data")
-
+    input = "input.mp4"
+    output = f"{video_id}.xx"
     download_video(input, video_url)
     run_ffmpeg_with_interval_log(input, output, preset, interval=15.0)
