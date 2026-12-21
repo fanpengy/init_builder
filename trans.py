@@ -91,6 +91,8 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
         input_file,
         "-c:v",
         "libx265",
+        "-crf",
+        "23",
         "-preset",
         preset,
         "-c:a",
