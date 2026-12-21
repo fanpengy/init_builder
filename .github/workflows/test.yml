@@ -7,8 +7,20 @@ on:
         description: '视频 ID'
         required: true
         type: string
+      crf:
+        description: '量化标准'
+        required: false
+        type: string
       preset:
         description: '预设参数'
+        required: false
+        type: string
+      index:
+        description: '索引'
+        required: false
+        type: string
+      count:
+        description: '总数'
         required: false
         type: string
 
