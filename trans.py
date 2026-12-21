@@ -93,7 +93,7 @@ def split_video(input_file: str, seg_duration: int):
         "0",
         "-f",
         "segment",
-        "segment_time",
+        "-segment_time",
         f"{seg_duration}",
         "-reset_timestamps",
         "1",
