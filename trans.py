@@ -92,7 +92,7 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
         "-c:v",
         "libx265",
         "-crf",
-        "23",
+        "24",
         "-preset",
         preset,
         "-c:a",
@@ -138,10 +138,12 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
                 )
                 fps = stats.get("fps", "0")
                 speed = stats.get("speed", "0x").strip()
+                current_size = os.path.getsize(output_file)
+                total_mb = current_size / (1024 * 1024)
 
                 # 正常的换行打印，flush=True 确保在无缓冲终端也能立刻显示
                 print(
-                    f"[转码进度] {percent:5.1f}% | 已处理: {current_sec:6.1f}s / {total_duration:.1f}s | FPS: {fps} | 速度: {speed}",
+                    f"[转码进度] {percent:5.1f}% | {total_mb}mb | 已处理: {current_sec:6.1f}s / {total_duration:.1f}s | FPS: {fps} | 速度: {speed}",
                     flush=True,
                 )
 
