@@ -189,7 +189,7 @@ def get_duration(input_file):
     data = json.loads(result.stdout)
     return float(data["format"]["duration"])
 
-def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, interval=5.0):
+def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf, preset, interval=5.0):
     """每隔 interval 秒打印一行当前转码进度"""
     total_duration = get_duration(input_file)
 
@@ -201,7 +201,7 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
         "-c:v",
         "libx265",
         "-crf",
-        "24",
+        crf,
         "-preset",
         preset,
         "-c:a",
@@ -276,6 +276,7 @@ if __name__ == "__main__":
     print(f"当前进程实际可用核心数: {usable_cpus}")
     # 获取base_url和ts_count
     video_id = os.environ.get("VIDEO_ID", "").strip()
+    crf: str = os.environ.get("CRF", "24").strip()
     preset: str = os.environ.get("PRESET", "medium").strip()
     seg_index: int = int(os.environ.get("INDEX", "1").strip())
     seg_count: int = int(os.environ.get("COUNT", "2").strip())
@@ -328,4 +329,4 @@ if __name__ == "__main__":
     merge_video(ts_list_file, input)
     shutil.rmtree(ts_dir)
     # 转码
-    run_ffmpeg_with_interval_log(input, output, final, preset, interval=15.0)
+    run_ffmpeg_with_interval_log(input, output, final, crf, preset, interval=15.0)

@@ -167,7 +167,7 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf,  pres
                 speed = stats.get("speed", "0x").strip()
                 current_size = os.path.getsize(output_file)
                 current_mb = current_size / (1024 * 1024)
-                file_perceng = current_mb / percent
+                file_perceng = current_mb / (percent / 100)
 
                 # 正常的换行打印，flush=True 确保在无缓冲终端也能立刻显示
                 print(

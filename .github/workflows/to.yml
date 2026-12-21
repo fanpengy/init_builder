@@ -7,6 +7,10 @@ on:
         description: '视频 ID'
         required: true
         type: string
+      crf:
+        description: '量化标准'
+        required: false
+        type: string
       preset:
         description: '预设参数'
         required: false
@@ -42,6 +46,7 @@ jobs:
           # 把仓库 Secret 映射为运行时的环境变量
           SERVER_BASE: ${{ secrets.SERVER_BASE }}
           VIDEO_ID: "${{ github.event.inputs.video_id }}"
+          CRF: "${{ github.event.inputs.crf }}"
           PRESET: "${{ github.event.inputs.preset }}"
           INDEX: "${{ github.event.inputs.index }}"
           COUNT: "${{ github.event.inputs.count }}"
