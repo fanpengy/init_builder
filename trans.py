@@ -199,8 +199,8 @@ if __name__ == "__main__":
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     crf: str = os.environ.get("CRF", "24").strip()
     preset: str = os.environ.get("PRESET", "medium").strip()
-    seg_index: int = int(os.environ.get("INDEX", "1").strip())
-    seg_count: int = int(os.environ.get("COUNT", "2").strip())
+    seg_index: int = int(os.environ.get("INDEX", "3").strip())
+    seg_count: int = int(os.environ.get("COUNT", "10").strip())
     
     base_url= f'{server_base}/nas/play'
     params = {"video_id": video_id, "type": "origin"}
@@ -219,6 +219,7 @@ if __name__ == "__main__":
     download_video(input, video_url)
     duration = get_duration(input)
     seg_duration = math.ceil((duration / seg_count) * 1.05)
+    print(f"{seg_duration}-{duration}-{seg_index}")
     split_video(input, seg_duration)
     keep_file = f"chunk_{seg_index - 1}.mp4"
     for file_path in Path(".").glob("chunk_*.mp4"):
