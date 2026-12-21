@@ -282,7 +282,10 @@ if __name__ == "__main__":
     seg_index: int = int(os.environ.get("INDEX", "1").strip())
     seg_count: int = int(os.environ.get("COUNT", "2").strip())
     # video_id = "218ce288-c22d-4430-a98e-87939ab2df3c"
+    # crf = "24.5"
     # preset: str = "medium"
+    # seg_index = 7
+    # seg_count = 7
 
 
     base_url, ts_count = get_base_url(video_id)

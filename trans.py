@@ -217,15 +217,16 @@ if __name__ == "__main__":
     output = f"{video_id}.mp4"
 
     download_video(input, video_url)
-    duration = get_duration(input)
-    seg_duration = math.ceil((duration / seg_count) * 1.05)
-    print(f"{seg_duration}-{duration}-{seg_index}")
-    split_video(input, seg_duration)
-    keep_file = f"chunk_{seg_index - 1}.mp4"
-    for file_path in Path(".").glob("chunk_*.mp4"):
-        if file_path.is_file() and file_path.name != keep_file:
-            file_path.unlink()  # 删除文件
-            print(f"已删除: {file_path.name}")
-    input = keep_file
+    if seg_count > 1:
+        duration = get_duration(input)
+        seg_duration = math.ceil((duration / seg_count) * 1.05)
+        print(f"{seg_duration}-{duration}-{seg_index}")
+        split_video(input, seg_duration)
+        keep_file = f"chunk_{seg_index - 1}.mp4"
+        for file_path in Path(".").glob("chunk_*.mp4"):
+            if file_path.is_file() and file_path.name != keep_file:
+                file_path.unlink()  # 删除文件
+                print(f"已删除: {file_path.name}")
+        input = keep_file
     final = f"{video_id}_{seg_index}.xx"
     run_ffmpeg_with_interval_log(input, output, final, crf, preset, interval=15.0)
