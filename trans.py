@@ -2,6 +2,8 @@ import json
 import subprocess
 import time
 import os
+import math
+from pathlib import Path
 import urllib.parse
 import urllib.request
 
@@ -78,6 +80,31 @@ def get_duration(input_file):
     result = subprocess.run(cmd, stdout=subprocess.PIPE, text=True)
     data = json.loads(result.stdout)
     return float(data["format"]["duration"])
+
+def split_video(input_file: str, seg_duration: int):
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        input_file,
+        "-c",
+        "copy",
+        "-map",
+        "0",
+        "-f",
+        "segment",
+        "segment_time",
+        f"{seg_duration}",
+        "-reset_timestamps",
+        "1",
+        "chunk_%d.mp4"
+    ]
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    
+    if result.returncode == 0:
+        print(f"✅ 分片成功")
+    else:
+        print(f"❌ 合并失败，报错信息:\n{result.stderr}")
 
 
 def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf,  preset, interval=5.0):
@@ -172,6 +199,9 @@ if __name__ == "__main__":
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     crf: str = os.environ.get("CRF", "24").strip()
     preset: str = os.environ.get("PRESET", "medium").strip()
+    seg_index: int = int(os.environ.get("INDEX", "1").strip())
+    seg_count: int = int(os.environ.get("COUNT", "2").strip())
+    
     base_url= f'{server_base}/nas/play'
     params = {"video_id": video_id, "type": "origin"}
     query_string = urllib.parse.urlencode(params)
@@ -185,6 +215,16 @@ if __name__ == "__main__":
         video_url = data.get("data")
     input = "input.mp4"
     output = f"{video_id}.mp4"
-    final = f"{video_id}.xx"
+
     download_video(input, video_url)
+    duration = get_duration(input)
+    seg_duration = math.ceil((duration / seg_count) * 1.05)
+    split_video(input, seg_duration)
+    keep_file = f"chunk_{seg_index - 1}.mp4"
+    for file_path in Path(".").glob("chunk_*.mp4"):
+        if file_path.is_file() and file_path.name != keep_file:
+            file_path.unlink()  # 删除文件
+            print(f"已删除: {file_path.name}")
+    input = keep_file
+    final = f"{video_id}_{seg_index}.xx"
     run_ffmpeg_with_interval_log(input, output, final, crf, preset, interval=15.0)

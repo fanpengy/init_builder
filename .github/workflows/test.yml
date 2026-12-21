@@ -32,6 +32,8 @@ jobs:
           VIDEO_ID: "${{ github.event.inputs.video_id }}"
           CRF: "${{ github.event.inputs.crf }}"
           PRESET: "${{ github.event.inputs.preset }}"
+          INDEX: "${{ github.event.inputs.index }}"
+          COUNT: "${{ github.event.inputs.count }}"
         # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
         run: python -u trans.py
 
@@ -39,5 +41,5 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: trans-${{ github.event.inputs.video_id }}
-          path: ${{ github.event.inputs.video_id }}.xx
+          name: trans-${{ github.event.inputs.video_id }}_${{ github.event.inputs.index }}
+          path: ${{ github.event.inputs.video_id }}_${{ github.event.inputs.index }}.xx
