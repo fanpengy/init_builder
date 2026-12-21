@@ -80,7 +80,7 @@ def get_duration(input_file):
     return float(data["format"]["duration"])
 
 
-def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, interval=5.0):
+def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf,  preset, interval=5.0):
     """每隔 interval 秒打印一行当前转码进度"""
     total_duration = get_duration(input_file)
 
@@ -92,7 +92,7 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
         "-c:v",
         "libx265",
         "-crf",
-        "24",
+        crf,
         "-preset",
         preset,
         "-c:a",
@@ -139,11 +139,12 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, preset, in
                 fps = stats.get("fps", "0")
                 speed = stats.get("speed", "0x").strip()
                 current_size = os.path.getsize(output_file)
-                total_mb = current_size / (1024 * 1024)
+                current_mb = current_size / (1024 * 1024)
+                file_perceng = current_mb / percent
 
                 # 正常的换行打印，flush=True 确保在无缓冲终端也能立刻显示
                 print(
-                    f"[转码进度] {percent:5.1f}% | {total_mb}mb | 已处理: {current_sec:6.1f}s / {total_duration:.1f}s | FPS: {fps} | 速度: {speed}",
+                    f"[转码进度] {percent:5.1f}% | {current_mb:5.1f}MB / {file_perceng:5.1f}MB | 已处理: {current_sec:6.1f}s / {total_duration:.1f}s | FPS: {fps} | 速度: {speed}",
                     flush=True,
                 )
 
@@ -169,6 +170,7 @@ if __name__ == "__main__":
     print(f"当前进程实际可用核心数: {usable_cpus}")
     video_id = os.environ.get("VIDEO_ID", "").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
+    crf: str = os.environ.get("CRF", "24").strip()
     preset: str = os.environ.get("PRESET", "medium").strip()
     base_url= f'{server_base}/nas/play'
     params = {"video_id": video_id, "type": "origin"}
@@ -185,4 +187,4 @@ if __name__ == "__main__":
     output = f"{video_id}.mp4"
     final = f"{video_id}.xx"
     download_video(input, video_url)
-    run_ffmpeg_with_interval_log(input, output, final, preset, interval=15.0)
+    run_ffmpeg_with_interval_log(input, output, final, crf, preset, interval=15.0)

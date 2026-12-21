@@ -30,6 +30,7 @@ jobs:
           # 把仓库 Secret 映射为运行时的环境变量
           SERVER_BASE: ${{ secrets.SERVER_BASE }}
           VIDEO_ID: "${{ github.event.inputs.video_id }}"
+          CRF: "${{ github.event.inputs.crf }}"
           PRESET: "${{ github.event.inputs.preset }}"
         # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
         run: python -u trans.py
