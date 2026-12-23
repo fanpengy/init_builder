@@ -3,6 +3,7 @@ import subprocess
 import time
 import os
 import math
+import shlex
 from pathlib import Path
 import urllib.parse
 import urllib.request
@@ -107,10 +108,11 @@ def split_video(input_file: str, seg_duration: int):
         print(f"❌ 合并失败，报错信息:\n{result.stderr}")
 
 
-def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf,  preset, interval=5.0):
+def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf,  preset, extra_param, interval=5.0):
     """每隔 interval 秒打印一行当前转码进度"""
     total_duration = get_duration(input_file)
 
+    extra_args = shlex.split(extra_param)
     cmd = [
         "ffmpeg",
         "-y",
@@ -122,6 +124,7 @@ def run_ffmpeg_with_interval_log(input_file, output_file, final_file, crf,  pres
         crf,
         "-preset",
         preset,
+        *extra_args,
         "-c:a",
         "copy",
         "-tag:v",
@@ -201,6 +204,7 @@ if __name__ == "__main__":
     preset: str = os.environ.get("PRESET", "medium").strip()
     seg_index: int = int(os.environ.get("INDEX", "3").strip())
     seg_count: int = int(os.environ.get("COUNT", "10").strip())
+    extra_param: str = os.environ.get("EXTRA_PARAM", "").strip()
     
     base_url= f'{server_base}/nas/play'
     params = {"video_id": video_id, "type": "origin"}
@@ -229,4 +233,4 @@ if __name__ == "__main__":
                 print(f"已删除: {file_path.name}")
         input = keep_file
     final = f"{video_id}_{seg_index}.xx"
-    run_ffmpeg_with_interval_log(input, output, final, crf, preset, interval=15.0)
+    run_ffmpeg_with_interval_log(input, output, final, crf, preset, extra_param, interval=15.0)

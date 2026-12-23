@@ -15,6 +15,10 @@ on:
         description: '预设参数'
         required: false
         type: string
+      extra_param:
+        description: '额外参数'
+        required: false
+        type: string
       index:
         description: '索引'
         required: false
@@ -44,6 +48,7 @@ jobs:
           VIDEO_ID: "${{ github.event.inputs.video_id }}"
           CRF: "${{ github.event.inputs.crf }}"
           PRESET: "${{ github.event.inputs.preset }}"
+          EXTRA_PARAM: "${{ github.event.inputs.extra_param }}"
           INDEX: "${{ github.event.inputs.index }}"
           COUNT: "${{ github.event.inputs.count }}"
         # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
