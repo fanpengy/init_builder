@@ -1,0 +1,67 @@
+name: 测试MSeries
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: '视频 ID'
+        required: true
+        type: string
+      crf:
+        description: '量化标准'
+        required: false
+        type: string
+      preset:
+        description: '预设参数'
+        required: false
+        type: string
+      extra_param:
+        description: '额外参数'
+        required: false
+        type: string
+      index:
+        description: '索引'
+        required: false
+        type: string
+      count:
+        description: '总数'
+        required: false
+        type: string
+
+jobs:
+  transcode:
+    runs-on: macos-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      # 3. 确保环境中有最新版 ffmpeg 和 ffprobe
+      - name: 安装 FFmpeg
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg aria2
+      
+      - name: 检查环境与硬件编码器支持
+        run: |
+          python3 --version
+          aria2c --version
+          ffmpeg -encoders | grep videotoolbox
+
+      - name: 运行 Python 脚本并传入参数
+        env:
+          # 把仓库 Secret 映射为运行时的环境变量
+          SERVER_BASE: ${{ secrets.SERVER_BASE }}
+          VIDEO_ID: "${{ github.event.inputs.video_id }}"
+          CRF: "${{ github.event.inputs.crf }}"
+          PRESET: "${{ github.event.inputs.preset }}"
+          EXTRA_PARAM: "${{ github.event.inputs.extra_param }}"
+          INDEX: "${{ github.event.inputs.index }}"
+          COUNT: "${{ github.event.inputs.count }}"
+        # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
+        run: python -u mtrans.py
+
+      - name: 上传附件
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: trans-${{ github.event.inputs.video_id }}_${{ github.event.inputs.index }}
+          path: ${{ github.event.inputs.video_id }}_${{ github.event.inputs.index }}.xx
