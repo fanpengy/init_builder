@@ -30,7 +30,7 @@ on:
 
 jobs:
   transcode:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: 拉取代码
         uses: actions/checkout@v4
@@ -42,6 +42,7 @@ jobs:
       
       - name: 检查环境与硬件编码器支持
         run: |
+          sysctl -n machdep.cpu.brand_string
           python3 --version
           aria2c --version
           ffmpeg -encoders | grep videotoolbox
