@@ -22,11 +22,11 @@ on:
       index:
         description: '索引'
         required: false
-        type: string
+        type: integer
       count:
         description: '总数'
         required: false
-        type: string
+        type: integer
 
 jobs:
   transcode:
