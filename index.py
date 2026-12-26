@@ -142,13 +142,29 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
     packets = [p for p in probe_data["packets"] if p["stream_index"] in streams]
     packets.sort(key=lambda x: int(x["pos"]))
 
+    # for pkt in packets:
+    #     idx = pkt["stream_index"]
+    #     dts = int(pkt.get("dts", pkt.get("pts", 0)))
+    #     if streams[idx]["min_dts"] is None or dts < streams[idx]["min_dts"]:
+    #         streams[idx]["min_dts"] = dts
+    # for info in streams.values():
+    #     info["dts_shift"] = -info["min_dts"] if (info["min_dts"] is not None and info["min_dts"] < 0) else 0
     for pkt in packets:
         idx = pkt["stream_index"]
         dts = int(pkt.get("dts", pkt.get("pts", 0)))
         if streams[idx]["min_dts"] is None or dts < streams[idx]["min_dts"]:
             streams[idx]["min_dts"] = dts
+
+    # 计算全局最早的负时间偏移（单位：秒），确保所有轨道平移完全相同的物理时长
+    global_min_sec = 0.0
     for info in streams.values():
-        info["dts_shift"] = -info["min_dts"] if (info["min_dts"] is not None and info["min_dts"] < 0) else 0
+        if info["min_dts"] is not None:
+            sec = info["min_dts"] / info["probe_ts"]
+            if sec < global_min_sec:
+                global_min_sec = sec
+
+    for info in streams.values():
+        info["dts_shift"] = round(-global_min_sec * info["probe_ts"]) if global_min_sec < 0 else 0
 
     video_idx = next(idx for idx, info in streams.items() if info["type"] == "video")
     audio_idx = next(idx for idx, info in streams.items() if info["type"] == "audio")
