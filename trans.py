@@ -207,7 +207,7 @@ if __name__ == "__main__":
     extra_param: str = os.environ.get("EXTRA_PARAM", "").strip()
     
     base_url= f'{server_base}/nas/play'
-    params = {"video_id": video_id, "type": "origin"}
+    params = {"video_id": video_id, "type": "transcode"}
     query_string = urllib.parse.urlencode(params)
     full_url = f"{base_url}?{query_string}"
 
@@ -216,21 +216,21 @@ if __name__ == "__main__":
     with urllib.request.urlopen(req, timeout=30) as response:
         body = response.read().decode("utf-8")
         data = json.loads(body)
-        video_url = data.get("data")
+        video_url = data.get("data").get("url")
     input = "input.mp4"
     output = f"{video_id}.mp4"
 
-    download_video(input, video_url)
-    if seg_count > 1:
-        duration = get_duration(input)
-        seg_duration = math.ceil((duration / seg_count) * 1.05)
-        print(f"{seg_duration}-{duration}-{seg_index}")
-        split_video(input, seg_duration)
-        keep_file = f"chunk_{seg_index - 1}.mp4"
-        for file_path in Path(".").glob("chunk_*.mp4"):
-            if file_path.is_file() and file_path.name != keep_file:
-                file_path.unlink()  # 删除文件
-                print(f"已删除: {file_path.name}")
-        input = keep_file
-    final = f"{video_id}_{seg_index}.xx"
-    run_ffmpeg_with_interval_log(input, output, final, crf, preset, extra_param, interval=15.0)
+    # download_video(input, video_url)
+    # if seg_count > 1:
+    #     duration = get_duration(input)
+    #     seg_duration = math.ceil((duration / seg_count) * 1.05)
+    #     print(f"{seg_duration}-{duration}-{seg_index}")
+    #     split_video(input, seg_duration)
+    #     keep_file = f"chunk_{seg_index - 1}.mp4"
+    #     for file_path in Path(".").glob("chunk_*.mp4"):
+    #         if file_path.is_file() and file_path.name != keep_file:
+    #             file_path.unlink()  # 删除文件
+    #             print(f"已删除: {file_path.name}")
+    #     input = keep_file
+    # final = f"{video_id}_{seg_index}.xx"
+    # run_ffmpeg_with_interval_log(input, output, final, crf, preset, extra_param, interval=15.0)

@@ -1,4 +1,4 @@
-name: API 远程触发视频处理
+name: 创建索引
 
 on:
   workflow_dispatch:
@@ -27,7 +27,7 @@ jobs:
           SERVER_BASE: ${{ secrets.SERVER_BASE }}
           VIDEO_ID: "${{ github.event.inputs.video_id }}"
         # 直接通过 github.event.inputs.video_id 获取请求传过来的参数
-        run: python -u main.py
+        run: python -u index.py
 
       - name: 上传 {id}.idx 附件
         id: upload
