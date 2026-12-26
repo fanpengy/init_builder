@@ -269,7 +269,7 @@ def preprocess():
     video_id = os.environ.get("VIDEO_ID", "").strip()
     server_base: str = os.environ.get("SERVER_BASE", "").strip()
     base_url= f'{server_base}/nas/play'
-    params = {"video_id": video_id, "type": "original"}
+    params = {"video_id": video_id, "type": "direct"}
     query_string = urllib.parse.urlencode(params)
     full_url = f"{base_url}?{query_string}"
 
@@ -281,16 +281,16 @@ def preprocess():
     IDX_FILE = f"{video_id}.idx"
 
     output_path="temp_video.mp4"
-    # download_video(output_path, video_url)
+    download_video(output_path, video_url)
 
-    # print(f"1. 生成纯净 init.mp4...")
-    # init_bytes = generate_init(output_path)
-    # init_ts_map = get_init_ts_map(init_bytes)
+    print(f"1. 生成纯净 init.mp4...")
+    init_bytes = generate_init(output_path)
+    init_ts_map = get_init_ts_map(init_bytes)
     
-    # print("2. 扫描原文件并打包二进制索引...")
-    # probe_data = generate_probe_data(output_path)
+    print("2. 扫描原文件并打包二进制索引...")
+    probe_data = generate_probe_data(output_path)
 
-    # package_index(probe_data, init_ts_map, init_bytes, IDX_FILE, video_id)
+    package_index(probe_data, init_ts_map, init_bytes, IDX_FILE, video_id)
 
     
 
