@@ -207,7 +207,7 @@ if __name__ == "__main__":
     extra_param: str = os.environ.get("EXTRA_PARAM", "").strip()
     
     base_url= f'{server_base}/nas/play'
-    params = {"video_id": video_id, "type": "transcode"}
+    params = {"video_id": video_id, "type": "todo"}
     query_string = urllib.parse.urlencode(params)
     full_url = f"{base_url}?{query_string}"
 
@@ -220,7 +220,7 @@ if __name__ == "__main__":
     input = "input.mp4"
     output = f"{video_id}.mp4"
 
-    # download_video(input, video_url)
+    download_video(input, video_url)
     # if seg_count > 1:
     #     duration = get_duration(input)
     #     seg_duration = math.ceil((duration / seg_count) * 1.05)
