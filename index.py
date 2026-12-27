@@ -209,6 +209,7 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
         v_count = 0
         a_count = 0
         interleave_bits = []
+        keyframe_bits = []
 
         for pkt in seg_pkts:
             idx = pkt["stream_index"]
@@ -226,6 +227,8 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
                 v_buf.extend(struct.pack(">Ib", size, cts_mult))
                 v_count += 1
                 interleave_bits.append(0)
+
+                keyframe_bits.append(1 if "K" in pkt.get("flags", "") else 0)
             else:
                 if a_base_dts is None:
                     a_base_dts = scaled_dts
@@ -239,6 +242,7 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
         m3u8_body.append(f"#EXTINF:{seg_duration_sec:.3f},\nseg_{seq}.m4s?video_id={video_id}")
 
         packed_bits = pack_bits(interleave_bits)
+        packed_keyframe_bits = pack_bits(keyframe_bits)
         # 组装单个分片的原始二进制载荷 (44字节元信息 + 视频数组 + 音频数组 + 位图)
         seg_meta = struct.pack(
             ">IQIQQIII",
@@ -246,7 +250,7 @@ def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_
             max(0, v_base_dts or 0), max(0, a_base_dts or 0),
             v_count, a_count, len(packed_bits)
         )
-        raw_payload = seg_meta + bytes(v_buf) + bytes(a_buf) + packed_bits
+        raw_payload = seg_meta + bytes(v_buf) + bytes(a_buf) + packed_bits + packed_keyframe_bits
         raw_total_bytes += len(raw_payload)
 
         final_payload = zlib.compress(raw_payload, level=6) if USE_COMPRESSION else raw_payload
