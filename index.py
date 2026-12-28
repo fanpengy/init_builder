@@ -127,7 +127,7 @@ def generate_probe_data(video_path: str):
 def package_index(probe_data: dict, init_ts_map: dict, init_bytes: bytes, index_file: str, video_id: str):
     streams = {}
     USE_COMPRESSION = True
-    TARGET_DURATION = 30.0
+    TARGET_DURATION = 8.0
     for s in probe_data["streams"]:
         if s["codec_type"] in ("video", "audio"):
             tid = int(s["id"], 16) if isinstance(s.get("id"), str) and s["id"].startswith("0x") else int(s["index"]) + 1
